@@ -5,8 +5,8 @@ from vanRossum import d as dist
 from stats import networkStatsFromOpt
 import json
 import numpy as np
-from cfgPopOpt import cfg
 import pandas as pd
+from cfgPopWei import cfg
 
 # Paths
 HOMEDIR = "/u/adam"  #'/ddn/adamjhn'
@@ -87,7 +87,14 @@ def fitnessFunc(sd, **kwargs):
         for ion in ["k", "na", "cl"]:
             trace = sd[f"{ion}i_soma"][f"cell_{gid}"]
             if trace[0] != 0:
-                rxdscore += abs(trace[0] - trace[-1]) / abs(trace[0])
+                drift = (
+                    cfg.duration
+                    * abs(trace[-1] - trace[-2])
+                    / cfg.recordStep
+                    / abs(trace[0])
+                )
+                # drift 0 -- no change at end of sim to 1 -- 100% change per duration
+                rxdscore += min(drift, 1.0)
 
         # O2 consumption
         o2score += sd["o2_consumedo_soma"][f"cell_{gid}"][-1]
@@ -167,112 +174,21 @@ def batch(phase=1, pops=None):
             params["pmax"] = [1.9383e01, 7.0006e01]
             params["gpas"] = [6.4633e-08, 1.3207e-05]
 
-        label = "phase1_wei_" + "_".join(pops)
+        label = "phase1_v_" + "_".join(pops)
     elif phase == 2:
         # use the results from phase 1 for weights and modify other
         # params
+        batchParams = json.load(open("phase2_v.json"))
         for pop in pops:
-            if pop == "L2e":
-                params["excWeight_L2e"] = [0.75 * 1.0673e-03, 1.25 * 1.1137e-02]
-                params["inhWeightScale_L2e"] = [0.75 * 3.0374e00, 1.25 * 6.1293e00]
-                params["gnabar"] = [0.75 * 1.3423e-02, 1.25 * 2.1281e-02]
-                params["gkbar"] = [0.75 * 1.5339e-03, 1.25 * 1.0219e-02]
-                params["ukcc2"] = [0.75 * 6.0942e-01, 1.25 * 7.8374e-01]
-                params["unkcc1"] = [0.75 * 2.3719e00, 1.25 * 3.1377e00]
-                params["pmax"] = [0.75 * 2.9588e01, 1.25 * 3.9337e01]
-                params["gpas"] = [0.75 * 2.1909e-07, 1.25 * 9.4016e-06]
-            if pop == "L2i":
-                params["excWeight_L2i"] = [0.75 * 1.0098e-03, 1.25 * 1.4528e-03]
-                params["inhWeightScale_L2i"] = [0.75 * 3.9150e00, 1.25 * 5.5408e00]
-                params["gnabar"] = [0.75 * 1.8295e-02, 1.25 * 2.1831e-02]
-                params["gkbar"] = [0.75 * 8.5274e-03, 1.25 * 1.0220e-02]
-                params["ukcc2"] = [0.75 * 6.0994e-01, 1.25 * 7.4552e-01]
-                params["unkcc1"] = [0.75 * 3.2804e00, 1.25 * 4.0593e00]
-                params["pmax"] = [0.75 * 3.3690e01, 1.25 * 6.8453e01]
-                params["gpas"] = [0.75 * 8.8509e-06, 1.25 * 1.2478e-05]
-            if pop == "L4e":
-                params["excWeight_L4e"] = [0.75 * 6.7591e-03, 1.25 * 9.5212e-03]
-                params["inhWeightScale_L4e"] = [0.75 * 5.4192e00, 1.25 * 6.6952e00]
-                params["gnabar"] = [0.75 * 1.3424e-02, 1.25 * 1.8392e-02]
-                params["gkbar"] = [0.75 * 5.6268e-03, 1.25 * 8.4744e-03]
-                params["ukcc2"] = [0.75 * 6.1047e-01, 1.25 * 8.9941e-01]
-                params["unkcc1"] = [0.75 * 2.3048e00, 1.25 * 4.6647e00]
-                params["pmax"] = [0.75 * 2.1820e01, 1.25 * 6.9988e01]
-                params["gpas"] = [0.75 * 7.3670e-06, 1.25 * 1.2654e-05]
-            if pop == "L4i":
-                params["excWeight_L4i"] = [0.75 * 7.0138e-03, 1.25 * 2.3541e-02]
-                params["inhWeightScale_L4i"] = [0.75 * 1.1347e00, 1.25 * 9.8699e00]
-                params["gnabar"] = [0.75 * 1.3423e-02, 1.25 * 2.7571e-02]
-                params["gkbar"] = [0.75 * 5.7413e-03, 1.25 * 1.0222e-02]
-                params["ukcc2"] = [0.75 * 6.9146e-01, 1.25 * 1.2504e00]
-                params["unkcc1"] = [0.75 * 1.8342e00, 1.25 * 4.7660e00]
-                params["pmax"] = [0.75 * 2.2373e01, 1.25 * 7.0001e01]
-                params["gpas"] = [0.75 * 1.3742e-06, 1.25 * 1.2803e-05]
-
-            if pop == "L5e":
-                params["excWeight_L5e"] = [0.75 * 1.0012e-03, 1.25 * 1.3136e-03]
-                params["inhWeightScale_L5e"] = [0.75 * 3.3898e00, 1.25 * 4.9652e00]
-                params["gnabar"] = [0.75 * 1.5833e-02, 1.25 * 2.0922e-02]
-                params["gkbar"] = [0.75 * 2.4968e-03, 1.25 * 1.0208e-02]
-                params["ukcc2"] = [0.75 * 8.8253e-01, 1.25 * 1.1366e00]
-                params["unkcc1"] = [0.75 * 2.0251e00, 1.25 * 4.5767e00]
-                params["pmax"] = [0.75 * 4.7010e01, 1.25 * 6.8377e01]
-                params["gpas"] = [0.75 * 8.1904e-07, 1.25 * 5.8539e-06]
-            if pop == "L5i":
-                params["excWeight_L5i"] = [0.75 * 6.5518e-03, 1.25 * 9.5801e-03]
-                params["inhWeightScale_L5i"] = [0.75 * 4.9211e00, 1.25 * 7.8452e00]
-                params["gnabar"] = [0.75 * 1.4798e-02, 1.25 * 2.2359e-02]
-                params["gkbar"] = [0.75 * 1.4619e-03, 1.25 * 9.8231e-03]
-                params["ukcc2"] = [0.75 * 6.6555e-01, 1.25 * 1.0005e00]
-                params["unkcc1"] = [0.75 * 1.9656e00, 1.25 * 4.6334e00]
-                params["pmax"] = [0.75 * 2.3602e01, 1.25 * 6.9890e01]
-                params["gpas"] = [0.75 * 6.4816e-07, 1.25 * 9.3097e-06]
-
-            if pop == "L6e":
-                params["excWeight_L6e"] = [0.75 * 1.0337e-03, 1.25 * 8.3645e-03]
-                params["inhWeightScale_L6e"] = [0.75 * 1.2261e00, 1.25 * 3.3772e00]
-                params["gnabar"] = [0.75 * 1.8999e-02, 1.25 * 2.0584e-02]
-                params["gkbar"] = [0.75 * 4.7810e-03, 1.25 * 6.5728e-03]
-                params["ukcc2"] = [0.75 * 7.1454e-01, 1.25 * 8.4827e-01]
-                params["unkcc1"] = [0.75 * 1.8318e00, 1.25 * 2.0100e00]
-                params["pmax"] = [0.75 * 4.1655e01, 1.25 * 6.8343e01]
-                params["gpas"] = [0.75 * 8.1327e-06, 1.25 * 1.1284e-05]
-            if pop == "L6i":
-                params["excWeight_L6i"] = [0.75 * 1.0022e-03, 1.25 * 1.6081e-03]
-                params["inhWeightScale_L6i"] = [0.75 * 1.8119e00, 1.25 * 3.3564e00]
-                params["gnabar"] = [0.75 * 2.2387e-02, 1.25 * 2.6949e-02]
-                params["gkbar"] = [0.75 * 1.9407e-03, 1.25 * 1.0221e-02]
-                params["ukcc2"] = [0.75 * 6.1126e-01, 1.25 * 7.7179e-01]
-                params["unkcc1"] = [0.75 * 3.5529e00, 1.25 * 4.5937e00]
-                params["pmax"] = [0.75 * 1.9384e01, 1.25 * 6.8010e01]
-                params["gpas"] = [0.75 * 2.4965e-06, 1.25 * 1.1731e-05]
-        label = "phase2_wei_" + "_".join(pops)
+            for k, v in batchParams[pop].items():
+                params[k] = v
+        label = "phase2_v_" + "_".join(pops)
     else:
-        # based on top 100 results
-        # allow larger pmax, gkbar -- smaller execWeight
+        batchParams = json.load(open("phase3_v.json"))
         for pop in pops:
-            if pop == "L6e":
-                params["gnabar"] = [1.3676e-02, 1.5464e-02]
-                params["gkbar"] = [5.4516e-03, 5 * 6.3101e-03]  # increase
-                params["ukcc2"] = [4.2957e-03, 9.9022e-03]
-                params["unkcc1"] = [3.0947e00, 7.4250e00]
-                params["pmax"] = [8.8202e03, 5 * 9.8324e03]  # increase
-                params["gpas"] = [2.9563e-05, 5.2775e-05]
-                params["excWeight_L6e"] = [
-                    4.0425e-02 / 10,
-                    1.1 * 4.0512e-02,
-                ]  # decrease
-                params["inhWeightScale_L6e"] = [3.8108e00 / 10, 1.1 * 4.2558e00]
-            if pop == "L2e":
-                params["excWeight_L2e"] = [0.1 * 3.9526e-02, 1.1 * 4.0078e-02]
-                params["inhWeightScale_L2e"] = [0.1 * 6.0518e00, 1.1 * 6.5843e00]
-                params["gnabar"] = [0.9 * 1.3993e-02, 1.1 * 1.5980e-02]
-                params["gkbar"] = [0.9 * 3.9408e-03, 1.5 * 6.3016e-03]
-                params["ukcc2"] = [0.9 * 4.9623e-03, 1.1 * 1.1035e-02]
-                params["unkcc1"] = [0.9 * 1.5464e00, 1.1 * 5.7518e00]
-                params["pmax"] = [0.9 * 5.3192e03, 1.1 * 8.9720e03]
-                params["gpas"] = [0.9 * 4.3354e-05, 1.1 * 5.9247e-05]
-        label = "phase3_full_" + "_".join(pops)
+            for k, v in batchParams[pop].items():
+                params[k] = v
+        label = "phase3_v_" + "_".join(pops)
     fitnessFuncArgs = {"maxFitness": 1_000_000_000_000}
     net = {}
     for i, pop in enumerate(cfg.popOpt):

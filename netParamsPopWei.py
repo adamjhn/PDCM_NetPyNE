@@ -256,16 +256,18 @@ def filterTimes(inputs, weights, offset=-1, thresh=1e-9):
     """
     inp = [max(0, inputs[0] + offset)]  # start with the first input
     wei = [weights[0]]
-    for t, w in zip(inputs[1:], weights[1:]):
-        tnext = max(0, t + offset)  # time of next input
-        if tnext - inp[-1] > thresh:
-            inp.append(tnext)  # add next input
-            wei.append(w)
-        else:
-            wei[-1] += w  # keep current input -- but update weight
-        # stop if input time exceeds duration
-        if inp[-1] >= cfg.duration:
-            break
+    reps = int(np.ceil(cfg.duration / 1000))
+    for rep in range(reps):
+        for t, w in zip(inputs[1:], weights[1:]):
+            tnext = max(0, t + offset)  # time of next input
+            if tnext - inp[-1] > thresh:
+                inp.append(tnext + rep * 1000)  # add next input
+                wei.append(w)
+            else:
+                wei[-1] += w  # keep current input -- but update weight
+            # stop if input time exceeds duration
+            if inp[-1] + rep * 1000 >= cfg.duration:
+                break
     return (inp, wei)
 
 
@@ -473,12 +475,16 @@ constants["gclbar_l"] = initEval(clbalance)
 constants["gkbar_l"] = cfg.gkleak_scale * initEval(kbalance)
 constants["gnabar_l"] = initEval(nabalance)
 
-if constants["gkbar_l"] < 0:
-    if abs(constants["gkbar_l"]) < 1e-9:
-        constants["gkbar_l"] = 0
-    else:
-        raise Exception(f"Negative leak gkbar_l: {constants['gkbar_l']}")
+for leak in ["gkbar_l", "gnabar_l", "gclbar_l"]:
+    if constants[leak] < 0:
+        if abs(constants[leak]) < 1e-9:
+            constants[leak] = 0
+        else:
+            raise Exception(f"Negative leak {leak}: {constants[leak]}")
 netParams.rxdParams["constants"] = constants
+print("gkbar_l", constants["gkbar_l"])
+print("gnabar_l", constants["gnabar_l"])
+print("gclbar_l", constants["gclbar_l"])
 
 ### regions
 regions = {}

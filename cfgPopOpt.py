@@ -23,11 +23,17 @@ cfg = specs.SimConfig()  # object of class SimConfig to store simulation configu
 ############################################################
 
 cfg.seeds["stim"] = 3
-cfg.duration = 1000  # Duration of the simulation, in ms
+cfg.duration = 5000  # ms; matches the dur-5 replay/target sample (input & fitness both dur-5)
 cfg.dt = 0.025  # Internal integration timestep to use
 cfg.verbose = False  # Show detailed messages
 cfg.seeds["m"] = 123
 cfg.popOpt = ["L2e"]
+# high-rate homeostasis condition: extra cells/pop driven hard (synthetic NetStim) to
+# ~40 Hz so gnabar can be fit for flat Na+ in the RxD hot-tail regime the LIF lacks.
+cfg.nHighRate = 0           # high-rate cells per optimized pop (0 disables) -- DISABLED:
+                            # homeostasis condition scored a transient / unreachable target
+cfg.highRateInput = 500.0   # Hz; NetStim input rate driving them
+cfg.highRateWeight = 0.006  # exc weight -> ~52 Hz output (top of the 16-56 Hz hot-tail)
 cfg.printPopAvgRates = False
 cfg.hParams["celsius"] = 37
 cfg.hParams["v_init"] = -70
@@ -46,8 +52,8 @@ cfg.scaleConnWeightNetStims = 1
 cfg.scaleConnWeightNetStimStd = 1
 
 # set the following 3 options to False when running large-scale versions of the model (>50% scale) to save memory
-cfg.saveCellSecs = True
-cfg.saveCellConns = True
+cfg.saveCellSecs = False
+cfg.saveCellConns = False
 cfg.createPyStruct = True
 cfg.printPopAvgRates = True
 cfg.singleCells = False  # create one cell in each population
@@ -66,6 +72,7 @@ cfg.cellPops = [
 ]  # record only spikes of cells (not ext stims)
 cfg.cellPopsInit = (-85, -60)
 cfg.recordCellsSpikes = [f"{pop}_{idx}" for pop in cfg.popOpt for idx in range(10)]
+cfg.recordCellsSpikes += [f"{pop}_hr_{idx}" for pop in cfg.popOpt for idx in range(cfg.nHighRate)]
 
 if cfg.recordStim:
     cfg.recordCellsSpikes += [
@@ -78,6 +85,7 @@ if cfg.recordStim:
 # ]
 
 cfg.recordCells = [f"{pop}_{idx}" for pop in cfg.popOpt for idx in range(10)]
+cfg.recordCells += [f"{pop}_hr_{idx}" for pop in cfg.popOpt for idx in range(cfg.nHighRate)]
 cfg.recordTraces = {
     f"{var}_soma": {"sec": "soma", "loc": 0.5, "var": var}
     for var in [
@@ -127,11 +135,13 @@ cfg.ox = "perfused"
 cfg.ATPss = 3.18  # mM PMC3524514 -- whole brain
 cfg.ATPDc = 0.445  # um**2/ms
 cfg.Ko2 = 0.3e-3  # mM  # Km for O2 at cytochrome c oxidase
-cfg.KmADP_synthase = 0.025  # mM, from PMC3833997 (human skeletal muscle)
+cfg.KmADP_synthase = 0.022  # mM, from PMC3833997 (human skeletal muscle)
+cfg.KmADP_synthase_hc = 1.9  # Hill coefficient for ADP (matches network model)
 cfg.KmPi_synthase = 1.0  # mM, from PMC8434986 (cardiac tissue)
-cfg.KiATP_synthase = (
-    10.0  # mM, competitive inhibition constant for ATP (allows steady-state flux)
-)
+# KiATP product-inhibition removed to match the network model (cfgPop.py / netParamsPops.py)
+# cfg.KiATP_synthase = (
+#     10.0  # mM, competitive inhibition constant for ATP (allows steady-state flux)
+# )
 cfg.ADPss = 0.0944444444444444  # such that D2 (MgADP == 0.05 mM)
 cfg.tauADP = 1
 cfg.Pss = 4.2
@@ -261,7 +271,7 @@ cfg.filename = cfg.simLabel  # Set file output name
 cfg.saveFolder = "dataSS5/"
 cfg.savePickle = False  # Save params, network and sim output to pickle file
 cfg.saveJson = True
-cfg.saveDataInclude = ["simData", "simConfig"]
+cfg.saveDataInclude = ["simData"] # "simConfig"]
 cfg.recordStim = False
 cfg.printSynsAfterRule = False
 # Dict with traces to record
@@ -393,3 +403,7 @@ cfg.gpas = {
 
 for k in ["gnabar", "gkbar", "ukcc2", "unkcc1", "pmax", "gpas"]:
     setattr(cfg, k, getattr(cfg, k)[cfg.popOpt[0]])
+# Published cotransporter rates (Wei et al. / cfgMidOx) override phase3 -- used as the default/
+# center; phase-1 now fits them over narrow feasible ranges (KCC2 shapes inhibition via ECl).
+cfg.ukcc2 = 0.3
+cfg.unkcc1 = 0.1

@@ -119,9 +119,11 @@ cfg.ox = "perfused"
 cfg.ATPss = 3.18 #mM PMC3524514 -- whole brain
 cfg.ATPDc = 0.445 #um**2/ms
 cfg.Ko2 = 0.3e-3 #mM  # Km for O2 at cytochrome c oxidase
-cfg.KmADP_synthase = 0.025  # mM, from PMC3833997 (human skeletal muscle)
+cfg.KmADP_synthase = 0.022  # mM, from PMC3833997 (human skeletal muscle) -- synced to network
+cfg.KmADP_synthase_hc = 1.9  # Hill coefficient for ADP (matches network model)
 cfg.KmPi_synthase = 1.0     # mM, from PMC8434986 (cardiac tissue)
-cfg.KiATP_synthase = 10.0   # mM, competitive inhibition constant for ATP (allows steady-state flux)
+# KiATP product-inhibition removed to match the network (cfgPop.py / netParamsPops.py):
+# cfg.KiATP_synthase = 10.0
 cfg.ADPss = 0.0944444444444444 # such that D2 (MgADP == 0.05 mM)
 cfg.tauADP = 1
 cfg.Pss = 4.2

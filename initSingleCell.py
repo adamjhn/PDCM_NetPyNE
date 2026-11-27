@@ -16,7 +16,7 @@ import numpy as np
 
 
 simConfig, netParams = sim.readCmdLineArgs(
-    simConfigDefault="cfgSS.py", netParamsDefault="netParamsSingleCell.py"
+    simConfigDefault="cfgPopOpt.py", netParamsDefault="netParamsSingleCellPump.py"
 )
 sim.initialize(
     simConfig=simConfig, netParams=netParams

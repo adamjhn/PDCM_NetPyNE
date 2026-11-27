@@ -3,8 +3,8 @@ from netpyne import specs
 from netpyne.batch import Batch
 from vanRossum import d as dist
 import numpy as np
-from cfgSS import cfg
-from netParamsSingleCell import netParams
+from cfgPopOpt import cfg
+from netParamsSingleCellPump import netParams
 
 taum = 10  # ms
 tauref = 2  # ms
@@ -35,7 +35,7 @@ def batch():
     params["gkbar"] = [1e-6, 5e-2]
     params["ukcc2"] = [1e-6, 10]
     params["unkcc1"] = [1e-6, 10]
-    params["pmax"] = [1e-6, 200]
+    params["pmax"] = [500, 15000]
     params["gpas"] = [0, 1e-2]
 
     # fitness function
@@ -81,7 +81,7 @@ def batch():
         )
 
     # create Batch object with paramaters to modify, and specifying files to use
-    b = Batch(params=params, cfgFile="cfgSS.py", netParamsFile="netParamsSingleCell.py")
+    b = Batch(params=params, cfgFile="cfgPopOpt.py", netParamsFile="netParamsSingleCellPump.py")
 
     # Set output folder, grid method (all param combinations), and run configuration
     b.method = "optuna"
@@ -89,7 +89,8 @@ def batch():
         "type": "mpi_direct",
         "script": "initSingleCell.py",
         # options required only for hpc
-        "mpiCommand": "mpiexec",
+        "mpiCommand": "",
+        "executor": "/bin/bash",
         "nodes": 1,
         "coresPerNode": 1,
         "allocation": "default",
@@ -98,7 +99,7 @@ def batch():
         "folder": "/u/adam/models/PDCM_NetPyNE",  # "/ddn/adamjhn/models/PDCM_NetPyNE",
         #'custom': 'export LD_LIBRARY_PATH="$HOME/.openmpi/lib"' # only for conda users
     }
-    b.batchLabel = "cellFit6"
+    b.batchLabel = "cellFitLIF"
     b.saveFolder = "/tera/adam/data/" + b.batchLabel
 
     b.optimCfg = {

@@ -34,11 +34,12 @@ except:
 # examples of  input/output relation for LIF network model
 data = pickle.load(
     open(
-        "sample_pd_scale-0.16_DC-0_TH-1_Balanced-1_dur-1.pkl",
+        "sample_pd_scale-0.16_DC-0_TH-1_Balanced-1_dur-5.pkl",
         "rb",
     )
 )
-cfg.data = data
+# NB: do NOT assign `cfg.data = data` -- it dumps the full replayed-input sample (~500MB)
+# into simConfig, bloating every saved trial. The sim uses the local `data` below.
 
 
 ############################################################
@@ -248,6 +249,25 @@ for pop, count in zip(L, N_):
         all_cells.append(f"{pop}_{idx}")
 
 
+# --- high-rate homeostasis cells (gids right after the regular cells) ---
+# Same cell type, driven hard (NetStim, below) to a SYNTHETIC ~40 Hz stress rate (the RxD
+# network's pathological hot-tail regime, which the LIF reference never reaches). Fitting
+# gnabar for flat intracellular Na+ HERE removes the metabolic lock-in that lets network
+# cells run away. Appended to all_cells -> get RxD ion dynamics.
+nHR = getattr(cfg, "nHighRate", 0)
+for pop in L:
+    for idx in range(nHR):
+        netParams.popParams[f"{pop}_hr_{idx}"] = {
+            "cellType": pop,
+            "numCells": 1,
+            "cellModel": pop,
+            "xRange": [0.0, cfg.sizeX],
+            "yRange": [popDepths[pop][0] * cfg.sizeY, cfg.sizeY * popDepths[pop][1]],
+            "zRange": [0.0, cfg.sizeZ],
+        }
+        all_cells.append(f"{pop}_hr_{idx}")
+
+
 ############################################################
 # Connectivity parameters
 ############################################################
@@ -305,6 +325,23 @@ for pop, sz in zip(L, N_Full):
                 "synMech": syn,
             }
 
+# --- high-rate synthetic drive for the homeostasis cells (NetStim -> exc synapse) ---
+netParams.stimSourceParams["hrstim"] = {
+    "type": "NetStim",
+    "rate": getattr(cfg, "highRateInput", 500.0),
+    "noise": 1.0,
+    "start": 0,
+}
+for pop in L:
+    for idx in range(getattr(cfg, "nHighRate", 0)):
+        netParams.stimTargetParams[f"hr_{pop}_{idx}"] = {
+            "source": "hrstim",
+            "conds": {"pop": f"{pop}_hr_{idx}"},
+            "weight": getattr(cfg, "highRateWeight", 0.02),
+            "delay": 1,
+            "synMech": "exc",
+        }
+
 ############################################################
 # RxD params
 ############################################################
@@ -334,11 +371,11 @@ constants = {
     "avo": 6.0221409 * (10**23),
     "p_max": cfg.pmax / um**2,
     "nao_initial": 144.0,
-    "nai_initial": 18.0,
-    "gnai_initial": 18.0,
+    "nai_initial": 13.0,
+    "gnai_initial": 55.0,
     "gki_initial": 80.0,
     "ko_initial": 3.5,
-    "ki_initial": 140.0,
+    "ki_initial": 125.0,
     "clo_initial": 130.0,
     "cli_initial": 6.0,
     "ATP_initial": cfg.ATPss,
@@ -483,26 +520,29 @@ o2cyt = "oxygeni[cyt]"
 rescale_o2 = 32 * 20
 
 # switches used to avoid concentration becoming negative
-o2switch = "((1.0 + rxd.rxdmath.tanh(1e5 * (%s - 5e-4))) / 2.0)" % (o2cyt)
-ATPswitch = "((1.0 + rxd.rxdmath.tanh(1e5 * (ATP[cyt] - 5e-4))) / 2.0)"
-ADPswitch = "((1.0 + rxd.rxdmath.tanh(1e5 * (ADP[cyt] - 5e-4))) / 2.0)"
-AMPswitch = "((1.0 + rxd.rxdmath.tanh(1e5 * (AMP[cyt] - 5e-4))) / 2.0)"
-PosSwitch = "((1.0 + rxd.rxdmath.tanh(1e5 * (Pos[cyt] - 5e-4))) / 2.0)"
+o2switch = "((1.0 + rxd.rxdmath.tanh(1e4 * (%s - 5e-4))) / 2.0)" % (o2cyt)
+ATPswitch = "((1.0 + rxd.rxdmath.tanh(1e4 * (ATP[cyt] - 5e-4))) / 2.0)"
+ADPswitch = "((1.0 + rxd.rxdmath.tanh(1e4 * (ADP[cyt] - 5e-4))) / 2.0)"
+AMPswitch = "((1.0 + rxd.rxdmath.tanh(1e4 * (AMP[cyt] - 5e-4))) / 2.0)"
+PosSwitch = "((1.0 + rxd.rxdmath.tanh(1e4 * (Pos[cyt] - 5e-4))) / 2.0)"
 
 avo = 6.0221409 * (10**23)
 volume_scale = 1e-18 * avo / cfg.sa2v  # convert mM/ms -> mol/um**2/ms
 osm = "(1.1029 - 0.1029*rxd.rxdmath.exp( ( (nao[ecs] + kko[ecs] + clo[ecs] + 18.0)/vol_ratio[ecs] - (nai[cyt] + kki[cyt] + cli[cyt] + cli[cyt] + 132.0)/vol_ratio[cyt])/20.0))"
-scalei = str(avo * 1e-18)
-scaleo = str(avo * 1e-18)
+mpm = avo * 1e-18  # molecules per (mM * um^3)
+V_cyt = 2 * np.pi * cfg.somaR**3 * cfg.cyt_fraction  # cyt node volume (um^3)
+# volume conservation: scalei = scaleo = V_cyt*mpm. Using avo*1e-18 alone (missing the
+# V_cyt factor) froze vol_ratio (tau ~101 min); V_cyt restores the correct ~250 ms. (network fix)
+scalei = scaleo = str(V_cyt * mpm)
 
 # ATP synthase kinetics with Michaelis-Menten terms for all substrates
 # Km values: PMC3833997 (KmADP=0.025mM), PMC8434986 (KmPi=1.0mM), Ko2=0.3μM (cytochrome c oxidase)
 # Physiological ATP turnover: 0.516 uM/ms in grey matter (PMC12415541), 0.015 mM/s basal
 Vatp = f"{o2switch} * {ADPswitch} * {PosSwitch} * "
-Vatp += f"(ADP[cyt]/(ADP[cyt] + {cfg.KmADP_synthase})) * "
+Vatp += f"(ADP[cyt]**{cfg.KmADP_synthase_hc}/(ADP[cyt]**{cfg.KmADP_synthase_hc} + {cfg.KmADP_synthase})) * "
 Vatp += f"(Pos[cyt]/(Pos[cyt] + {cfg.KmPi_synthase})) * "
-Vatp += f"({o2cyt}/({cfg.Ko2} + {o2cyt})) * "
-Vatp += f"({cfg.KiATP_synthase}/({cfg.KiATP_synthase} + ATP[cyt]))"
+Vatp += f"({o2cyt}/({cfg.Ko2} + {o2cyt})) "
+# KiATP product-inhibition term removed to match the network model (netParamsPops.py:792)
 
 
 # update constants to ensure net zero flux at RMP

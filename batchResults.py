@@ -4,7 +4,7 @@ import json
 import numpy as np
 
 simLabel = (
-    "cellFit6"  # "phase2_homeostasis" #"phase1_channels" #"newPumpFit3" #"weightsRate"
+    "cellFitPump"  # "phase2_homeostasis" #"phase1_channels" #"newPumpFit3" #"weightsRate"
 )
 savepath = f"/tera/adam/data/{simLabel}"
 conn = connect(f"{savepath}/{simLabel}_storage.db")

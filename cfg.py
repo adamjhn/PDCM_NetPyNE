@@ -32,12 +32,12 @@ cfg.printRunTime = 1
 cfg.hParams["celsius"] = 34
 
 ### Options to save memory in large-scale ismulations
-cfg.gatherOnlySimData = False  # Original
+cfg.gatherOnlySimData = True  # Original
 
 # set the following 3 options to False when running large-scale versions of the model (>50% scale) to save memory
-cfg.saveCellSecs = True
-cfg.saveCellConns = True
-cfg.createPyStruct = True
+cfg.saveCellSecs = False
+cfg.saveCellConns = False
+cfg.createPyStruct = False
 
 # Network dimensions
 cfg.sizeX = 242.0  # 250.0 #1000
@@ -112,7 +112,7 @@ cfg.ScaleFactor = 0.16  # 1.0 = 80.000
 cfg.DC = False  # True = DC // False = Poisson
 
 # Thalamic input in 4th and 6th layer on or off
-cfg.TH = False  # True = on // False = off
+cfg.TH = True  # True = on // False = off
 
 # Balanced and Unbalanced external input as PD article
 cfg.Balanced = True  # True=Balanced // False=Unbalanced
